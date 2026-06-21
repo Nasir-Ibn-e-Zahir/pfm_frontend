@@ -1,59 +1,68 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { customerService } from '../services/customerService';
+import { customerService } from '@/services/customerService';
 import toast from 'react-hot-toast';
 
 export const useCustomers = () => {
-  const queryClient = useQueryClient();
-
-  const customersQuery = useQuery({
+  return useQuery({
     queryKey: ['customers'],
     queryFn: customerService.getAll,
+    select: (data) => data.data,
   });
+};
 
-  const createCustomer = useMutation({
+export const useCreateCustomer = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
     mutationFn: customerService.create,
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
-      toast.success('Customer created successfully!');
-      return data;
+      toast.success('Customer added successfully!', {
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
     onError: (error) => {
-      const message = error.response?.data?.message || 'Failed to create customer';
-      toast.error(message);
+      toast.error(error.response?.data?.message || 'Failed to add customer', {
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
   });
+};
 
-  const updateCustomer = useMutation({
+export const useUpdateCustomer = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
     mutationFn: ({ id, data }) => customerService.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
-      toast.success('Customer updated successfully!');
+      toast.success('Customer updated!', {
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
     onError: (error) => {
-      const message = error.response?.data?.message || 'Failed to update customer';
-      toast.error(message);
+      toast.error(error.response?.data?.message || 'Failed to update', {
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
   });
+};
 
-  const deleteCustomer = useMutation({
+export const useDeleteCustomer = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
     mutationFn: customerService.delete,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
-      toast.success('Customer deleted successfully!');
+      toast.success('Customer deleted!', {
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
     onError: (error) => {
-      const message = error.response?.data?.message || 'Failed to delete customer';
-      toast.error(message);
+      toast.error(error.response?.data?.message || 'Failed to delete', {
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
   });
-
-  return {
-    customers: customersQuery.data?.data || [],
-    isLoading: customersQuery.isLoading,
-    isError: customersQuery.isError,
-    error: customersQuery.error,
-    createCustomer,
-    updateCustomer,
-    deleteCustomer,
-  };
 };

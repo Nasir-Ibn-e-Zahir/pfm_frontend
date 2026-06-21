@@ -20,7 +20,7 @@ export default function Sales() {
     if (window.confirm('Are you sure you want to delete this sale?')) {
       deleteSale.mutate(id);
     }
-  };O
+  };
 
   const handleCloseForm = () => {
     setShowForm(false);

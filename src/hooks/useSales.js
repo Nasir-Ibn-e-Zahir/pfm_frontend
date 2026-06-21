@@ -1,72 +1,33 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { salesService } from '../services/salesService';
+import { salesService } from '@/services/salesService';
 import toast from 'react-hot-toast';
 
 export const useSales = () => {
-  const queryClient = useQueryClient();
-
-  const salesQuery = useQuery({
+  return useQuery({
     queryKey: ['sales'],
     queryFn: salesService.getAll,
+    select: (data) => data.data,
   });
+};
 
-  const createSale = useMutation({
+export const useCreateSale = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
     mutationFn: salesService.create,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['ledger'] });
-      toast.success('Sale recorded successfully!');
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      toast.success('Sale recorded successfully!', {
+        icon: '💰',
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
     onError: (error) => {
-      const message = error.response?.data?.message || 'Failed to record sale';
-      toast.error(message);
+      toast.error(error.response?.data?.message || 'Failed to record sale', {
+        style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
+      });
     },
-  });
-
-  const updateSale = useMutation({
-    mutationFn: ({ id, data }) => salesService.update(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sales'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['ledger'] });
-      toast.success('Sale updated successfully!');
-    },
-    onError: (error) => {
-      const message = error.response?.data?.message || 'Failed to update sale';
-      toast.error(message);
-    },
-  });
-
-  const deleteSale = useMutation({
-    mutationFn: salesService.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sales'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['ledger'] });
-      toast.success('Sale deleted successfully!');
-    },
-    onError: (error) => {
-      const message = error.response?.data?.message || 'Failed to delete sale';
-      toast.error(message);
-    },
-  });
-
-  return {
-    sales: salesQuery.data?.data || [],
-    isLoading: salesQuery.isLoading,
-    isError: salesQuery.isError,
-    error: salesQuery.error,
-    createSale,
-    updateSale,
-    deleteSale,
-  };
-};
-
-export const useCustomerLedger = (customerId) => {
-  return useQuery({
-    queryKey: ['ledger', customerId],
-    queryFn: () => salesService.getLedger(customerId),
-    enabled: !!customerId,
   });
 };

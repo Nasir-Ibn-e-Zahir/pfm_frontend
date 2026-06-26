@@ -1,13 +1,13 @@
 import { useDashboard, useProductionTrends } from '@/hooks/useDashboard'
 import { formatCurrency, formatNumber, formatPercentage } from '@/lib/utils'
 import {
-  TrendingUp,  DollarSign, Egg, Package,
-  Users, AlertTriangle, Activity, ArrowUpRight, ArrowDownRight
+  TrendingUp, DollarSign, Egg, Package,
+  Users, Activity
 } from 'lucide-react'
 import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  AreaChart, Area,
+  AreaChart, Area
 } from 'recharts'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 
@@ -21,54 +21,63 @@ export default function Dashboard() {
 
   if (!dashboard) return null
 
+  // Calculate stacks from eggs
+  const totalEggsProduced = dashboard.overview?.totalEggsProduced || 0
+  const totalStacksProduced = Math.floor(totalEggsProduced / 360)
+  const remainingAfterStacks = totalEggsProduced % 360
+  const totalCratesRemaining = Math.floor(remainingAfterStacks / 30)
+  const remainingLooseEggs = remainingAfterStacks % 30
+  
+  const currentStock = dashboard.overview?.currentStock || 0
+  const stockStacks = Math.floor(currentStock / 360)
+  const stockRemainingAfterStacks = currentStock % 360
+  const stockCrates = Math.floor(stockRemainingAfterStacks / 30)
+  const stockLooseEggs = stockRemainingAfterStacks % 30
+
+  const totalStacksSold = dashboard.overview?.totalStacksSold || 0
+
   const statsCards = [
     {
-      title: 'Total Eggs Produced',
-      value: formatNumber(dashboard.overview?.totalEggsProduced || 0),
-      change: '+12.5%',
+      title: 'Total Production',
+      value: `${totalStacksProduced}.${totalCratesRemaining}.${remainingLooseEggs}`,
+      subValue: `(${formatNumber(totalEggsProduced)} eggs)`,
       icon: Egg,
       color: 'from-amber-400 to-amber-600',
-      trend: 'up'
     },
     {
       title: 'Current Stock',
-      value: formatNumber(dashboard.overview?.currentStock || 0),
-      change: '-3.2%',
+      value: `${stockStacks}.${stockCrates}.${stockLooseEggs}`,
+      subValue: `(${formatNumber(currentStock)} eggs)`,
       icon: Package,
       color: 'from-emerald-400 to-emerald-600',
-      trend: 'down'
     },
     {
-      title: 'Total Revenue',
-      value: formatCurrency(dashboard.overview?.totalRevenue || 0),
-      change: '+18.7%',
+      title: 'Stacks Sold',
+      value: formatNumber(totalStacksSold),
+      subValue: `Total Revenue: ${formatCurrency(dashboard.overview?.totalRevenue || 0)}`,
       icon: DollarSign,
       color: 'from-blue-400 to-blue-600',
-      trend: 'up'
     },
     {
       title: 'Active Birds',
       value: formatNumber(dashboard.overview?.totalBirds || 0),
-      change: 'Stable',
+      subValue: `Mortality: ${dashboard.mortality?.mortalityRate || 0}%`,
       icon: Users,
       color: 'from-violet-400 to-violet-600',
-      trend: 'stable'
-    },
-    {
-      title: 'Mortality Rate',
-      value: formatPercentage(dashboard.mortality?.mortalityRate || 0),
-      change: '-0.5%',
-      icon: AlertTriangle,
-      color: 'from-red-400 to-red-600',
-      trend: 'down'
     },
     {
       title: 'Avg FCR',
       value: `${dashboard.production?.averageFCR || 0}g`,
-      change: '+5g',
+      subValue: 'per hen/day',
       icon: Activity,
       color: 'from-cyan-400 to-cyan-600',
-      trend: 'up'
+    },
+    {
+      title: 'Profit Margin',
+      value: formatPercentage(dashboard.overview?.profitMargin || 0),
+      subValue: `Profit: ${formatCurrency(dashboard.overview?.grossProfit || 0)}`,
+      icon: TrendingUp,
+      color: 'from-rose-400 to-rose-600',
     },
   ]
 
@@ -82,13 +91,11 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
-      {/* Page Header */}
       <div>
         <h1 className="text-3xl font-bold text-gray-900 font-display">Dashboard</h1>
         <p className="text-gray-500 mt-1">Welcome back! Here's your farm overview.</p>
       </div>
 
-      {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {statsCards.map((stat, index) => (
           <div key={index} className="stat-card card-hover">
@@ -96,16 +103,7 @@ export default function Dashboard() {
               <div className="flex-1">
                 <p className="text-sm font-medium text-gray-500">{stat.title}</p>
                 <p className="text-2xl font-bold text-gray-900 mt-2">{stat.value}</p>
-                <div className="flex items-center mt-2">
-                  {stat.trend === 'up' && <ArrowUpRight className="h-4 w-4 text-emerald-500 mr-1" />}
-                  {stat.trend === 'down' && <ArrowDownRight className="h-4 w-4 text-red-500 mr-1" />}
-                  <span className={`text-sm font-medium ${
-                    stat.trend === 'up' ? 'text-emerald-600' : 
-                    stat.trend === 'down' ? 'text-red-600' : 'text-gray-600'
-                  }`}>
-                    {stat.change}
-                  </span>
-                </div>
+                <p className="text-sm text-gray-500 mt-1">{stat.subValue}</p>
               </div>
               <div className={`p-3 rounded-xl bg-gradient-to-br ${stat.color}`}>
                 <stat.icon className="h-6 w-6 text-white" />
@@ -115,9 +113,7 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Production Trend */}
         <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Production Trend (30 Days)</h3>
           <ResponsiveContainer width="100%" height={300}>
@@ -132,12 +128,7 @@ export default function Dashboard() {
               <XAxis dataKey="date" tick={{ fontSize: 12 }} tickFormatter={(val) => new Date(val).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} />
               <YAxis tick={{ fontSize: 12 }} />
               <Tooltip 
-                contentStyle={{ 
-                  borderRadius: '12px', 
-                  border: 'none', 
-                  boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
-                  fontSize: '12px'
-                }}
+                contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: '12px' }}
                 formatter={(value) => [formatNumber(value), 'Eggs']}
                 labelFormatter={(label) => new Date(label).toLocaleDateString('en-IN', { dateStyle: 'long' })}
               />
@@ -146,7 +137,6 @@ export default function Dashboard() {
           </ResponsiveContainer>
         </div>
 
-        {/* Revenue Distribution */}
         <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Revenue Distribution</h3>
           <ResponsiveContainer width="100%" height={300}>
@@ -166,15 +156,11 @@ export default function Dashboard() {
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip 
-                contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                formatter={(value) => formatCurrency(value)}
-              />
+              <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} formatter={(value) => formatCurrency(value)} />
             </PieChart>
           </ResponsiveContainer>
         </div>
 
-        {/* FCR Trend */}
         <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">FCR Trend (g/hen/day)</h3>
           <ResponsiveContainer width="100%" height={300}>
@@ -188,7 +174,6 @@ export default function Dashboard() {
           </ResponsiveContainer>
         </div>
 
-        {/* Expense Breakdown */}
         <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Expense Breakdown</h3>
           <ResponsiveContainer width="100%" height={300}>
@@ -196,10 +181,7 @@ export default function Dashboard() {
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
               <XAxis dataKey="name" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 12 }} />
-              <Tooltip 
-                contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                formatter={(value) => formatCurrency(value)}
-              />
+              <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} formatter={(value) => formatCurrency(value)} />
               <Bar dataKey="value" fill="#22c55e" radius={[8, 8, 0, 0]}>
                 {expenseData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -210,7 +192,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Today's Overview */}
       {dashboard.today && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-6 text-white shadow-lg">

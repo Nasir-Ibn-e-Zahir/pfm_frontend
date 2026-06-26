@@ -5,8 +5,8 @@ export function cn(...inputs) {
   return twMerge(clsx(inputs))
 }
 
-export const formatCurrency = (amount, currency = 'INR') => {
-  return new Intl.NumberFormat('en-IN', {
+export const formatCurrency = (amount, currency = 'PKR') => {
+  return new Intl.NumberFormat('en-PK', {
     style: 'currency',
     currency: currency,
     minimumFractionDigits: 0,

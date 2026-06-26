@@ -2,17 +2,16 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSales } from '@/hooks/useSales'
 import { formatDate, formatCurrency } from '@/lib/utils'
-import { Plus, Edit2, Trash2, Search,  ShoppingCart } from 'lucide-react'
+import { Plus, Edit2, Trash2, Search, ShoppingCart } from 'lucide-react'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import EmptyState from '@/components/ui/EmptyState'
 import SaleForm from './SaleForm'
 
 export default function Sales() {
   const [showForm, setShowForm] = useState(false)
-  // const [editSale, setEditSale] = useState(null)
+  const [editSale, setEditSale] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
-  const { data: sales, isLoading } = useSales()
-  // const createSale = useCreateSale()
+  const { sales, isLoading, deleteSale } = useSales()
 
   const filteredSales = (sales || []).filter(sale => {
     const search = searchTerm.toLowerCase()
@@ -22,6 +21,26 @@ export default function Sales() {
       formatDate(sale.date).toLowerCase().includes(search)
     )
   })
+
+  const handleEdit = (sale) => {
+    setEditSale(sale)
+    setShowForm(true)
+  }
+
+  const handleDelete = async (id) => {
+    if (window.confirm('Are you sure you want to delete this sale? This will update customer balances.')) {
+      try {
+        await deleteSale.mutateAsync(id)
+      } catch (error) {
+        console.error('Delete failed:', error)
+      }
+    }
+  }
+
+  const handleCloseForm = () => {
+    setShowForm(false)
+    setEditSale(null)
+  }
 
   if (isLoading) return <LoadingSpinner />
 
@@ -71,8 +90,9 @@ export default function Sales() {
                 <tr className="bg-gray-50">
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Customer</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Crates</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Price/Crate</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Stacks</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Price/Stack</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Total Eggs</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Total</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Paid</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Balance</th>
@@ -81,49 +101,53 @@ export default function Sales() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredSales.map((sale) => (
-                  <tr key={sale._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">{formatDate(sale.date)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <Link to={`/customers`} className="text-blue-600 hover:text-blue-800 font-medium text-sm">
-                        {sale.customerId?.name || 'Unknown'}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">{sale.cratesSold}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">{formatCurrency(sale.pricePerCrate)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold">{formatCurrency(sale.totalAmount)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-emerald-600 font-medium">{formatCurrency(sale.paidAmount)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`text-sm font-medium ${sale.remainingAmount > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
-                        {formatCurrency(sale.remainingAmount)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
-                        sale.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' :
-                        sale.paymentStatus === 'partial' ? 'bg-amber-100 text-amber-800' :
-                        'bg-red-100 text-red-800'
-                      }`}>
-                        {sale.paymentStatus}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <button className="text-blue-600 hover:text-blue-800 mr-3">
-                        <Edit2 className="h-4 w-4" />
-                      </button>
-                      <button className="text-red-600 hover:text-red-800">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {filteredSales.map((sale) => {
+                  const totalEggs = (sale.stacksSold || 0) * 360 + (sale.looseEggsSold || 0)
+                  return (
+                    <tr key={sale._id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">{formatDate(sale.date)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Link to={`/customers`} className="text-blue-600 hover:text-blue-800 font-medium text-sm">
+                          {sale.customerId?.name || 'Unknown'}
+                        </Link>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">{sale.stacksSold || 0}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">{formatCurrency(sale.pricePerStack || 0)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">{totalEggs}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold">{formatCurrency(sale.totalAmount)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-emerald-600 font-medium">{formatCurrency(sale.paidAmount)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`text-sm font-medium ${sale.remainingAmount > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                          {formatCurrency(sale.remainingAmount)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
+                          sale.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' :
+                          sale.paymentStatus === 'partial' ? 'bg-amber-100 text-amber-800' :
+                          'bg-red-100 text-red-800'
+                        }`}>
+                          {sale.paymentStatus}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right">
+                        <button onClick={() => handleEdit(sale)} className="text-blue-600 hover:text-blue-800 mr-3 transition-colors" title="Edit sale">
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                        <button onClick={() => handleDelete(sale._id)} className="text-red-600 hover:text-red-800 transition-colors" title="Delete sale">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {showForm && <SaleForm onClose={() => setShowForm(false)} />}
+      {showForm && <SaleForm sale={editSale} onClose={handleCloseForm} />}
     </div>
   )
 }

@@ -5,7 +5,8 @@ import {
   DollarSign, FileText, Settings, Menu, X, ChevronRight,
   Bell, Home, TrendingUp, Activity
 } from 'lucide-react'
-import { cn, formatDate } from '@/lib/utils'
+import { cn, formatDate, formatNumber } from '@/lib/utils'
+import { useDashboard, useTodayStats } from '@/hooks/useDashboard'
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard, color: 'text-emerald-500', bg: 'bg-emerald-50' },
@@ -18,19 +19,35 @@ const navigation = [
   { name: 'Settings', href: '/settings', icon: Settings, color: 'text-gray-500', bg: 'bg-gray-50' },
 ]
 
-const topStats = [
-  { name: 'Production Rate', value: '92.5%', change: '+2.1%', icon: TrendingUp },
-  { name: 'Active Flocks', value: '3', change: 'All healthy', icon: Activity },
-  { name: 'Today\'s Eggs', value: '2,450', change: '+150 vs yesterday', icon: Egg },
-]
-
 export default function DashboardLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
+  const { data: dashboard } = useDashboard()
+  const { data: todayStats } = useTodayStats()
+
+  const topStats = [
+    { 
+      name: 'Production Rate', 
+      value: dashboard?.production?.averageProductionRate ? `${dashboard.production.averageProductionRate}%` : '--', 
+      change: dashboard?.production?.trend?.length > 0 ? 'Active' : '--', 
+      icon: TrendingUp 
+    },
+    { 
+      name: 'Active Birds', 
+      value: dashboard?.overview?.totalBirds ? formatNumber(dashboard.overview.totalBirds) : '--', 
+      change: dashboard?.mortality?.mortalityRate ? `${dashboard.mortality.mortalityRate}% mortality` : '--', 
+      icon: Activity 
+    },
+    { 
+      name: 'Today\'s Eggs', 
+      value: todayStats?.totalEggs ? formatNumber(todayStats.totalEggs) : (dashboard?.today?.eggsProduced ? formatNumber(dashboard.today.eggsProduced) : '--'), 
+      change: todayStats?.productionChangePercent ? `${todayStats.productionChangePercent > 0 ? '+' : ''}${todayStats.productionChangePercent}%` : '--', 
+      icon: Egg 
+    },
+  ]
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-emerald-50/30">
-      {/* Sidebar Overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-40 lg:hidden"
@@ -38,21 +55,17 @@ export default function DashboardLayout({ children }) {
         />
       )}
 
-      {/* Sidebar */}
       <aside className={cn(
         'fixed top-0 left-0 z-50 h-full w-72 bg-white border-r border-gray-200 shadow-xl transition-transform duration-300 ease-in-out',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
       )}>
-        {/* Logo */}
         <div className="flex items-center justify-between h-16 px-6 border-b border-gray-100">
           <Link to="/" className="flex items-center space-x-3">
             <div className="w-10 h-10 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-200">
               <Home className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-bold bg-gradient-to-r from-emerald-600 to-emerald-500 bg-clip-text text-transparent">
-                PFM Pro
-              </h1>
+              <h1 className="text-lg font-bold bg-gradient-to-r from-emerald-600 to-emerald-500 bg-clip-text text-transparent">PFM Pro</h1>
               <p className="text-[10px] text-gray-400 font-medium -mt-1">Management System</p>
             </div>
           </Link>
@@ -61,7 +74,6 @@ export default function DashboardLayout({ children }) {
           </button>
         </div>
 
-        {/* Navigation */}
         <nav className="mt-6 px-3 space-y-1">
           {navigation.map((item) => {
             const isActive = location.pathname === item.href
@@ -72,15 +84,10 @@ export default function DashboardLayout({ children }) {
                 onClick={() => setSidebarOpen(false)}
                 className={cn(
                   'flex items-center px-3 py-3 rounded-xl text-sm font-medium transition-all duration-200 group',
-                  isActive
-                    ? 'bg-emerald-50 text-emerald-700 shadow-sm'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                  isActive ? 'bg-emerald-50 text-emerald-700 shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                 )}
               >
-                <div className={cn(
-                  'p-2 rounded-lg transition-colors',
-                  isActive ? item.bg : 'group-hover:bg-gray-100'
-                )}>
+                <div className={cn('p-2 rounded-lg transition-colors', isActive ? item.bg : 'group-hover:bg-gray-100')}>
                   <item.icon className={cn('h-5 w-5', item.color)} />
                 </div>
                 <span className="ml-3 flex-1">{item.name}</span>
@@ -90,7 +97,6 @@ export default function DashboardLayout({ children }) {
           })}
         </nav>
 
-        {/* Bottom User Info */}
         <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-100">
           <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl p-4">
             <div className="flex items-center space-x-3">
@@ -99,16 +105,14 @@ export default function DashboardLayout({ children }) {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-gray-900 truncate">Farm Manager</p>
-                <p className="text-xs text-gray-500 truncate">admin@pfmpro.com</p>
+                <p className="text-xs text-gray-500 truncate">adnanhassan@pfms.com</p>
               </div>
             </div>
           </div>
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="lg:ml-72">
-        {/* Top Header */}
         <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-200/50">
           <div className="flex items-center justify-between h-16 px-4 lg:px-8">
             <div className="flex items-center space-x-4">
@@ -121,7 +125,6 @@ export default function DashboardLayout({ children }) {
             </div>
 
             <div className="flex items-center space-x-4">
-              {/* Quick Stats */}
               <div className="hidden lg:flex items-center space-x-6 mr-4">
                 {topStats.map((stat) => (
                   <div key={stat.name} className="flex items-center space-x-2">
@@ -148,7 +151,6 @@ export default function DashboardLayout({ children }) {
           </div>
         </header>
 
-        {/* Page Content */}
         <main className="p-4 lg:p-8">
           {children}
         </main>

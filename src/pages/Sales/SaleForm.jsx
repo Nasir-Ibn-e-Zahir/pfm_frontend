@@ -171,7 +171,7 @@ export default function SaleForm({ sale, onClose }) {
                 {errors.stacksSold && <p className="text-red-500 text-xs mt-1">{errors.stacksSold.message}</p>}
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Price per Stack (₹)</label>
+                <label className="block text-xs text-gray-500 mb-1">Price per Stack (Rs)</label>
                 <input type="number" step="0.01" {...register('pricePerStack')} className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
                 {errors.pricePerStack && <p className="text-red-500 text-xs mt-1">{errors.pricePerStack.message}</p>}
               </div>
@@ -187,7 +187,7 @@ export default function SaleForm({ sale, onClose }) {
                 {errors.looseEggsSold && <p className="text-red-500 text-xs mt-1">{errors.looseEggsSold.message}</p>}
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Price per Egg (₹)</label>
+                <label className="block text-xs text-gray-500 mb-1">Price per Egg (Rs)</label>
                 <input type="number" step="0.01" {...register('pricePerEgg')} className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
                 {errors.pricePerEgg && <p className="text-red-500 text-xs mt-1">{errors.pricePerEgg.message}</p>}
               </div>
@@ -196,12 +196,12 @@ export default function SaleForm({ sale, onClose }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Discount (₹)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Discount (Rs)</label>
               <input type="number" step="0.01" {...register('discount')} className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
               {errors.discount && <p className="text-red-500 text-xs mt-1">{errors.discount.message}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Paid Amount (₹)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Paid Amount (Rs)</label>
               <input type="number" step="0.01" {...register('paidAmount')} className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
               {errors.paidAmount && <p className="text-red-500 text-xs mt-1">{errors.paidAmount.message}</p>}
             </div>

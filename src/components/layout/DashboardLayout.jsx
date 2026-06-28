@@ -65,7 +65,7 @@ export default function DashboardLayout({ children }) {
               <Home className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-bold bg-gradient-to-r from-emerald-600 to-emerald-500 bg-clip-text text-transparent">PFM Pro</h1>
+              <h1 className="text-lg font-bold bg-gradient-to-r from-emerald-600 to-emerald-500 bg-clip-text text-transparent">Hassan & Sons</h1>
               <p className="text-[10px] text-gray-400 font-medium -mt-1">Management System</p>
             </div>
           </Link>

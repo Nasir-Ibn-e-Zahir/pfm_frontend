@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { inventoryService } from '@/services/inventoryService'
-import { formatDate, formatCurrency, formatNumber } from '@/lib/utils'
-import { Plus, Edit2, Trash2, Search, Package, Filter, Download, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react'
+import { formatDate, formatCurrency,  } from '@/lib/utils'
+import { Plus, Edit2, Trash2, Search, Package,  AlertTriangle, CheckCircle2, XCircle, Calculator, TrendingUp } from 'lucide-react'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import EmptyState from '@/components/ui/EmptyState'
 import InventoryForm from './InventoryForm'
@@ -14,6 +14,7 @@ export default function Inventory() {
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [showCategoryCalc, setShowCategoryCalc] = useState(false)
   
   const queryClient = useQueryClient()
 
@@ -27,6 +28,7 @@ export default function Inventory() {
     mutationFn: inventoryService.delete,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       toast.success('Item deleted successfully!', {
         style: { borderRadius: '10px', background: '#1c1917', color: '#fff' },
       })
@@ -38,9 +40,10 @@ export default function Inventory() {
     },
   })
 
-  const categories = [...new Set((items || []).map(item => item.category))]
+  const inventoryList = items || []
+  const categories = [...new Set(inventoryList.map(item => item.category))]
 
-  const filteredItems = (items || []).filter(item => {
+  const filteredItems = inventoryList.filter(item => {
     const matchesSearch = (
       (item.itemName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (item.description || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -50,6 +53,35 @@ export default function Inventory() {
     const matchesStatus = statusFilter === 'all' || item.status === statusFilter
     return matchesSearch && matchesCategory && matchesStatus
   })
+
+  // Category Price Calculation
+  const categoryCalculations = useMemo(() => {
+    const calcs = {}
+    categories.forEach(cat => {
+      const catItems = filteredItems.filter(item => item.category === cat)
+      const totalValue = catItems.reduce((sum, item) => sum + (item.totalCost || 0), 0)
+      const totalItems = catItems.length
+      const totalStock = catItems.reduce((sum, item) => sum + (item.currentStock || 0), 0)
+      const avgCostPerItem = totalItems > 0 ? totalValue / totalItems : 0
+      const lowStockCount = catItems.filter(i => i.status === 'low_stock' || i.status === 'out_of_stock').length
+      
+      calcs[cat] = {
+        name: cat.replace(/_/g, ' '),
+        itemCount: totalItems,
+        totalValue,
+        totalStock,
+        avgCostPerItem,
+        lowStockCount
+      }
+    })
+    return calcs
+  }, [filteredItems, categories])
+
+  const totalInventoryValue = filteredItems.reduce((sum, item) => sum + (item.totalCost || 0), 0)
+  const totalItems = filteredItems.length
+  const availableItems = filteredItems.filter(i => i.status === 'available').length
+  const lowStockItems = filteredItems.filter(i => i.status === 'low_stock').length
+  const outOfStockItems = filteredItems.filter(i => i.status === 'out_of_stock').length
 
   const handleEdit = (item) => {
     setEditItem(item)
@@ -78,9 +110,12 @@ export default function Inventory() {
           <p className="text-gray-500 mt-1">Manage equipment, crates, and supplies</p>
         </div>
         <div className="flex items-center space-x-3">
-          <button className="btn-secondary flex items-center">
-            <Download className="h-4 w-4 mr-2" />
-            Export
+          <button
+            onClick={() => setShowCategoryCalc(!showCategoryCalc)}
+            className={`btn-secondary flex items-center ${showCategoryCalc ? 'bg-orange-100 text-orange-700 border-orange-300' : ''}`}
+          >
+            <Calculator className="h-4 w-4 mr-2" />
+            {showCategoryCalc ? 'Hide Calculations' : 'Category Prices'}
           </button>
           <button
             onClick={() => setShowForm(true)}
@@ -93,42 +128,115 @@ export default function Inventory() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center space-x-2">
             <Package className="h-5 w-5 text-orange-500" />
             <span className="text-sm text-gray-500">Total Items</span>
           </div>
-          <p className="text-2xl font-bold mt-2">{filteredItems.length}</p>
+          <p className="text-2xl font-bold mt-2">{totalItems}</p>
+          <p className="text-xs text-gray-400 mt-1">Value: {formatCurrency(totalInventoryValue)}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-500" />
             <span className="text-sm text-gray-500">Available</span>
           </div>
-          <p className="text-2xl font-bold mt-2">
-            {filteredItems.filter(i => i.status === 'available').length}
-          </p>
+          <p className="text-2xl font-bold mt-2">{availableItems}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center space-x-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
             <span className="text-sm text-gray-500">Low Stock</span>
           </div>
-          <p className="text-2xl font-bold mt-2">
-            {filteredItems.filter(i => i.status === 'low_stock').length}
-          </p>
+          <p className="text-2xl font-bold mt-2">{lowStockItems}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center space-x-2">
             <XCircle className="h-5 w-5 text-red-500" />
             <span className="text-sm text-gray-500">Out of Stock</span>
           </div>
-          <p className="text-2xl font-bold mt-2">
-            {filteredItems.filter(i => i.status === 'out_of_stock').length}
-          </p>
+          <p className="text-2xl font-bold mt-2">{outOfStockItems}</p>
+        </div>
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <div className="flex items-center space-x-2">
+            <TrendingUp className="h-5 w-5 text-blue-500" />
+            <span className="text-sm text-gray-500">Categories</span>
+          </div>
+          <p className="text-2xl font-bold mt-2">{categories.length}</p>
         </div>
       </div>
+
+      {/* Category Price Calculation Section */}
+      {showCategoryCalc && (
+        <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Category-wise Price Calculation</h3>
+            <span className="text-sm text-gray-500">Total: {formatCurrency(totalInventoryValue)}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead>
+                <tr className="bg-gray-50">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Category</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Items</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Total Stock</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Avg Cost/Item</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Total Value</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Low Stock</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">% of Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {Object.entries(categoryCalculations).map(([cat, calc]) => (
+                  <tr key={cat} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm font-medium text-gray-900 capitalize">{calc.name}</td>
+                    <td className="px-4 py-3 text-sm text-center text-gray-600">{calc.itemCount}</td>
+                    <td className="px-4 py-3 text-sm text-center text-gray-600">{calc.totalStock}</td>
+                    <td className="px-4 py-3 text-sm text-right text-gray-600">{formatCurrency(calc.avgCostPerItem)}</td>
+                    <td className="px-4 py-3 text-sm text-right font-semibold text-gray-900">{formatCurrency(calc.totalValue)}</td>
+                    <td className="px-4 py-3 text-center">
+                      {calc.lowStockCount > 0 ? (
+                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
+                          {calc.lowStockCount}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-emerald-600">0</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right">
+                      <div className="flex items-center justify-end space-x-2">
+                        <div className="w-20 bg-gray-200 rounded-full h-2">
+                          <div
+                            className="bg-orange-500 h-2 rounded-full"
+                            style={{ width: `${totalInventoryValue > 0 ? (calc.totalValue / totalInventoryValue) * 100 : 0}%` }}
+                          />
+                        </div>
+                        <span className="text-xs text-gray-500 w-12 text-right">
+                          {totalInventoryValue > 0 ? ((calc.totalValue / totalInventoryValue) * 100).toFixed(1) : 0}%
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-50 font-semibold">
+                  <td className="px-4 py-3 text-sm text-gray-900">TOTAL</td>
+                  <td className="px-4 py-3 text-sm text-center text-gray-900">{totalItems}</td>
+                  <td className="px-4 py-3 text-sm text-center text-gray-900">-</td>
+                  <td className="px-4 py-3 text-sm text-right text-gray-900">
+                    {totalItems > 0 ? formatCurrency(totalInventoryValue / totalItems) : '₹0'}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-right text-gray-900">{formatCurrency(totalInventoryValue)}</td>
+                  <td className="px-4 py-3 text-sm text-center text-gray-900">{lowStockItems + outOfStockItems}</td>
+                  <td className="px-4 py-3 text-sm text-right text-gray-900">100%</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -142,21 +250,13 @@ export default function Inventory() {
             className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
         </div>
-        <select
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm"
-        >
+        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm">
           <option value="all">All Categories</option>
           {categories.map(cat => (
             <option key={cat} value={cat}>{cat.replace(/_/g, ' ').toUpperCase()}</option>
           ))}
         </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm"
-        >
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm">
           <option value="all">All Status</option>
           <option value="available">Available</option>
           <option value="low_stock">Low Stock</option>
@@ -263,13 +363,7 @@ export default function Inventory() {
         </div>
       )}
 
-      {/* Form Modal */}
-      {showForm && (
-        <InventoryForm
-          item={editItem}
-          onClose={handleCloseForm}
-        />
-      )}
+      {showForm && <InventoryForm item={editItem} onClose={handleCloseForm} />}
     </div>
   )
 }

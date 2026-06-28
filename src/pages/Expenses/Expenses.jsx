@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { expenseService } from '@/services/expenseService'
 import { formatDate, formatCurrency } from '@/lib/utils'
-import { Plus, Edit2, Trash2, Search, DollarSign,  Download, TrendingUp, TrendingDown, Receipt } from 'lucide-react'
+import { Plus, Edit2, Trash2, Search, DollarSign,  TrendingUp, TrendingDown, Receipt, Calculator } from 'lucide-react'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import EmptyState from '@/components/ui/EmptyState'
 import ExpenseForm from './ExpenseForm'
@@ -13,6 +13,7 @@ export default function Expenses() {
   const [editExpense, setEditExpense] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
+  const [showCategoryCalc, setShowCategoryCalc] = useState(false)
   
   const queryClient = useQueryClient()
 
@@ -38,9 +39,10 @@ export default function Expenses() {
     },
   })
 
-  const categories = [...new Set((expenses || []).map(e => e.category))]
+  const expensesList = expenses || []
+  const categories = [...new Set(expensesList.map(e => e.category))]
 
-  const filteredExpenses = (expenses || []).filter(expense => {
+  const filteredExpenses = expensesList.filter(expense => {
     const matchesSearch = (
       (expense.description || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (expense.category || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -51,11 +53,41 @@ export default function Expenses() {
   })
 
   const totalExpenses = filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0)
-  
-  const categoryTotals = {}
-  filteredExpenses.forEach(e => {
-    categoryTotals[e.category] = (categoryTotals[e.category] || 0) + (e.amount || 0)
-  })
+  const avgPerEntry = filteredExpenses.length > 0 ? totalExpenses / filteredExpenses.length : 0
+
+  // Category Price Calculation
+  const categoryCalculations = useMemo(() => {
+    const calcs = {}
+    categories.forEach(cat => {
+      const catExpenses = filteredExpenses.filter(e => e.category === cat)
+      const totalAmount = catExpenses.reduce((sum, e) => sum + (e.amount || 0), 0)
+      const count = catExpenses.length
+      const avgAmount = count > 0 ? totalAmount / count : 0
+      
+      // Get payment method breakdown
+      const paymentMethods = {}
+      catExpenses.forEach(e => {
+        const method = e.paymentMethod || 'cash'
+        paymentMethods[method] = (paymentMethods[method] || 0) + (e.amount || 0)
+      })
+      
+      calcs[cat] = {
+        name: cat.replace(/_/g, ' '),
+        count,
+        totalAmount,
+        avgAmount,
+        paymentMethods,
+        percentageOfTotal: totalExpenses > 0 ? (totalAmount / totalExpenses) * 100 : 0
+      }
+    })
+    return calcs
+  }, [filteredExpenses, categories, totalExpenses])
+
+  // Monthly trend data
+  const thirtyDaysAgo = new Date()
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+  const recentExpenses = filteredExpenses.filter(e => new Date(e.date) >= thirtyDaysAgo)
+  const monthlyExpenses = recentExpenses.reduce((sum, e) => sum + (e.amount || 0), 0)
 
   const handleEdit = (expense) => {
     setEditExpense(expense)
@@ -84,9 +116,12 @@ export default function Expenses() {
           <p className="text-gray-500 mt-1">Track all farm expenses</p>
         </div>
         <div className="flex items-center space-x-3">
-          <button className="btn-secondary flex items-center">
-            <Download className="h-4 w-4 mr-2" />
-            Export
+          <button
+            onClick={() => setShowCategoryCalc(!showCategoryCalc)}
+            className={`btn-secondary flex items-center ${showCategoryCalc ? 'bg-rose-100 text-rose-700 border-rose-300' : ''}`}
+          >
+            <Calculator className="h-4 w-4 mr-2" />
+            {showCategoryCalc ? 'Hide Calculations' : 'Category Prices'}
           </button>
           <button
             onClick={() => setShowForm(true)}
@@ -99,7 +134,7 @@ export default function Expenses() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center space-x-2">
             <DollarSign className="h-5 w-5 text-rose-500" />
@@ -119,18 +154,91 @@ export default function Expenses() {
             <TrendingUp className="h-5 w-5 text-amber-500" />
             <span className="text-sm text-gray-500">Avg per Entry</span>
           </div>
-          <p className="text-2xl font-bold mt-2">
-            {filteredExpenses.length > 0 ? formatCurrency(totalExpenses / filteredExpenses.length) : '₹0'}
-          </p>
+          <p className="text-2xl font-bold mt-2">{formatCurrency(avgPerEntry)}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center space-x-2">
-            <TrendingDown className="h-5 w-5 text-emerald-500" />
+            <TrendingDown className="h-5 w-5 text-violet-500" />
+            <span className="text-sm text-gray-500">Monthly</span>
+          </div>
+          <p className="text-2xl font-bold mt-2">{formatCurrency(monthlyExpenses)}</p>
+        </div>
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <div className="flex items-center space-x-2">
+            <Calculator className="h-5 w-5 text-emerald-500" />
             <span className="text-sm text-gray-500">Categories</span>
           </div>
-          <p className="text-2xl font-bold mt-2">{Object.keys(categoryTotals).length}</p>
+          <p className="text-2xl font-bold mt-2">{categories.length}</p>
         </div>
       </div>
+
+      {/* Category Price Calculation Section */}
+      {showCategoryCalc && (
+        <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Category-wise Expense Calculation</h3>
+            <span className="text-sm text-gray-500">Total: {formatCurrency(totalExpenses)}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead>
+                <tr className="bg-gray-50">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Category</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Entries</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Avg Amount</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Total Amount</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">% of Total</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Payment Methods</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {Object.entries(categoryCalculations)
+                  .sort(([, a], [, b]) => b.totalAmount - a.totalAmount)
+                  .map(([cat, calc]) => (
+                    <tr key={cat} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900 capitalize">{calc.name}</td>
+                      <td className="px-4 py-3 text-sm text-center text-gray-600">{calc.count}</td>
+                      <td className="px-4 py-3 text-sm text-right text-gray-600">{formatCurrency(calc.avgAmount)}</td>
+                      <td className="px-4 py-3 text-sm text-right font-semibold text-gray-900">{formatCurrency(calc.totalAmount)}</td>
+                      <td className="px-4 py-3 text-sm text-right">
+                        <div className="flex items-center justify-end space-x-2">
+                          <div className="w-16 bg-gray-200 rounded-full h-2">
+                            <div
+                              className="bg-rose-500 h-2 rounded-full"
+                              style={{ width: `${calc.percentageOfTotal}%` }}
+                            />
+                          </div>
+                          <span className="text-xs text-gray-500 w-12 text-right">
+                            {calc.percentageOfTotal.toFixed(1)}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600">
+                        <div className="flex flex-wrap gap-1">
+                          {Object.entries(calc.paymentMethods).map(([method, amount]) => (
+                            <span key={method} className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-700">
+                              {method.replace(/_/g, ' ')}: {formatCurrency(amount)}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-50 font-semibold">
+                  <td className="px-4 py-3 text-sm text-gray-900">TOTAL</td>
+                  <td className="px-4 py-3 text-sm text-center text-gray-900">{filteredExpenses.length}</td>
+                  <td className="px-4 py-3 text-sm text-right text-gray-900">{formatCurrency(avgPerEntry)}</td>
+                  <td className="px-4 py-3 text-sm text-right text-gray-900">{formatCurrency(totalExpenses)}</td>
+                  <td className="px-4 py-3 text-sm text-right text-gray-900">100%</td>
+                  <td className="px-4 py-3 text-sm text-gray-900">-</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -144,29 +252,13 @@ export default function Expenses() {
             className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500"
           />
         </div>
-        <select
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm"
-        >
+        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm">
           <option value="all">All Categories</option>
           {categories.map(cat => (
             <option key={cat} value={cat}>{cat.replace(/_/g, ' ').toUpperCase()}</option>
           ))}
         </select>
       </div>
-
-      {/* Category Breakdown */}
-      {Object.keys(categoryTotals).length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {Object.entries(categoryTotals).map(([category, total]) => (
-            <div key={category} className="bg-white rounded-xl p-3 border border-gray-100 text-center">
-              <p className="text-xs text-gray-500 capitalize mb-1">{category.replace(/_/g, ' ')}</p>
-              <p className="text-sm font-bold text-gray-900">{formatCurrency(total)}</p>
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* Expenses Table */}
       {filteredExpenses.length === 0 ? (
@@ -190,7 +282,7 @@ export default function Expenses() {
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Category</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Description</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Supplier</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Amount</th>
+                  <th className="px-6 py-4 text-right text-xs font-semibold text-gray-500 uppercase">Amount</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Payment</th>
                   <th className="px-6 py-4 text-right text-xs font-semibold text-gray-500 uppercase">Actions</th>
                 </tr>
@@ -205,12 +297,8 @@ export default function Expenses() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate">{expense.description}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {expense.supplier?.name || '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
-                      {formatCurrency(expense.amount)}
-                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{expense.supplier?.name || '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-right">{formatCurrency(expense.amount)}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${
                         expense.paymentMethod === 'cash' ? 'bg-emerald-100 text-emerald-700' :
@@ -237,13 +325,7 @@ export default function Expenses() {
         </div>
       )}
 
-      {/* Form Modal */}
-      {showForm && (
-        <ExpenseForm
-          expense={editExpense}
-          onClose={handleCloseForm}
-        />
-      )}
+      {showForm && <ExpenseForm expense={editExpense} onClose={handleCloseForm} />}
     </div>
   )
 }

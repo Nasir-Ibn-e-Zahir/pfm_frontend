@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCustomers, useDeleteCustomer } from '@/hooks/useCustomers'
 import {  formatCurrency } from '@/lib/utils'
-import { Plus, Edit2, Trash2, Search, Phone, Mail, MapPin, Users } from 'lucide-react'
+import { Plus, Edit2, Trash2, Search, Phone, Mail, MapPin, Users} from 'lucide-react'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import EmptyState from '@/components/ui/EmptyState'
 import CustomerForm from './CustomerForm'
@@ -37,6 +37,7 @@ export default function Customers() {
           <h1 className="text-3xl font-bold text-gray-900 font-display">Customers</h1>
           <p className="text-gray-500 mt-1">Manage your customer relationships</p>
         </div>
+        
         <button
           onClick={() => setShowForm(true)}
           className="bg-gradient-to-r from-violet-500 to-violet-600 text-white px-4 py-2.5 rounded-xl hover:from-violet-600 hover:to-violet-700 transition-all duration-200 flex items-center shadow-lg shadow-violet-200"
